@@ -23,10 +23,9 @@ function parseChangelog(text) {
         }
         if ((m = /^## (.*)$/.exec(line))) {
             const head = m[1].trim();
-            const split = head.split(/\s+[—–-]\s+/);
-            const versions = split[0].match(VERSION_RE);
-            if (versions && split[0].replace(VERSION_RE, "").trim() === "") {
-                rel = { versions, title: split.slice(1).join(" — "), sections: [] };
+            const lead = /^((?:v?\d+(?:\.\d+)+)(?:\s*[,/·]\s*v?\d+(?:\.\d+)+)*)(?:\s+[—–-])?(?:\s+(.*))?$/i.exec(head);
+            if (lead) {
+                rel = { versions: lead[1].match(VERSION_RE), title: (lead[2] || "").trim(), sections: [] };
                 releases.push(rel);
                 sec = null;
                 item = null;
@@ -44,6 +43,10 @@ function parseChangelog(text) {
         }
         if ((m = /^### (.*)$/.exec(line))) {
             newSection(m[1].trim(), 4);
+            continue;
+        }
+        if ((m = /^#### (.*)$/.exec(line))) {
+            newSection(m[1].trim(), 5);
             continue;
         }
         if ((m = /^[-*] (.*)$/.exec(line))) {
@@ -131,7 +134,9 @@ function renderRelease(rel, index) {
     const body = node("div", "rel-body");
     rel.sections.forEach((s) => {
         if (s.title) {
-            const h = node(s.level === 3 ? "h3" : "h4", s.level === 3 ? "rel-group" : "rel-sec");
+            const tag = s.level === 3 ? "h3" : s.level === 5 ? "h5" : "h4";
+            const cls = s.level === 3 ? "rel-group" : s.level === 5 ? "rel-sub" : "rel-sec";
+            const h = node(tag, cls);
             inline(h, s.title);
             body.appendChild(h);
         }
@@ -209,7 +214,7 @@ function renderChangelog(root, releases) {
                     hit++;
                 }
             });
-            el.querySelectorAll("h3, h4").forEach((h) => {
+            el.querySelectorAll("h3, h4, h5").forEach((h) => {
                 const next = h.nextElementSibling;
                 h.hidden = !!q && !(next && next.tagName === "UL" && next.querySelector("li:not([hidden])"));
             });

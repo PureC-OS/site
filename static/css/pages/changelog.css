@@ -232,6 +232,14 @@
     line-height: 1.4;
 }
 
+.rel-sub {
+    margin: 18px 0 6px;
+    font-size: var(--text-16-px);
+    font-weight: 600;
+    color: var(--color-subtext);
+    line-height: 1.4;
+}
+
 .rel-list {
     list-style: none;
     display: grid;
