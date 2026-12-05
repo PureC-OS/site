@@ -1,4 +1,5 @@
-const CHANGELOG_URL = "https://raw.githubusercontent.com/PureC-OS/PureC-OS/main/CHANGELOG.md";
+const CHANGELOG_BASE = "https://raw.githubusercontent.com/PureC-OS/PureC-OS/main/";
+const CHANGELOG_URL = CHANGELOG_BASE + "CHANGELOG.md";
 
 const VERSION_RE = /v?\d+(?:\.\d+)+/gi;
 
@@ -23,7 +24,7 @@ function parseChangelog(text) {
         }
         if ((m = /^## (.*)$/.exec(line))) {
             const head = m[1].trim();
-            const lead = /^((?:v?\d+(?:\.\d+)+)(?:\s*[,/·]\s*v?\d+(?:\.\d+)+)*)(?:\s+[—–-])?(?:\s+(.*))?$/i.exec(head);
+            const lead = /^((?:v?\d+(?:\.\d+)+)(?:(?:\s*[,/·]\s*|\s+)v?\d+(?:\.\d+)+)*)(?:\s+[—–-])?(?:\s+(.*))?$/i.exec(head);
             if (lead) {
                 rel = { versions: lead[1].match(VERSION_RE), title: (lead[2] || "").trim(), sections: [] };
                 releases.push(rel);
@@ -232,20 +233,54 @@ function renderChangelog(root, releases) {
     });
 }
 
+function parseIndex(text) {
+    const rows = [];
+    const re = /^\|\s*\[([^\]]+)\]\(([^)\s]+\.md)\)\s*\|\s*(.*?)\s*\|\s*$/;
+    for (const line of text.split("\n")) {
+        const m = re.exec(line.trim());
+        if (m) {
+            rows.push({ label: m[1].trim(), path: m[2].replace(/^\.?\//, ""), summary: m[3] });
+        }
+    }
+    return rows;
+}
+
+function fetchText(url) {
+    return fetch(url).then((r) => {
+        if (!r.ok) {
+            throw new Error(r.status);
+        }
+        return r.text();
+    });
+}
+
+function loadVersions(rows) {
+    return Promise.all(rows.map((row) =>
+        fetchText(CHANGELOG_BASE + row.path)
+            .then((text) => {
+                const releases = parseChangelog(text);
+                if (releases.length && !releases[0].title) {
+                    releases[0].title = row.summary.replace(/[`*]/g, "");
+                }
+                return releases;
+            })
+            .catch(() => [])
+    )).then((parts) => parts.flat());
+}
+
 const clRoot = document.getElementById("changelog");
 
 if (clRoot) {
-    fetch(CHANGELOG_URL)
-        .then((r) => {
-            if (!r.ok) {
-                throw new Error(r.status);
-            }
-            return r.text();
-        })
+    fetchText(CHANGELOG_URL)
         .then((text) => {
-            const releases = parseChangelog(text);
+            const rows = parseIndex(text);
+            return rows.length ? loadVersions(rows) : parseChangelog(text);
+        })
+        .then((releases) => {
             if (releases.length) {
                 renderChangelog(clRoot, releases);
+            } else {
+                clRoot.classList.add("cl-offline");
             }
         })
         .catch(() => {
